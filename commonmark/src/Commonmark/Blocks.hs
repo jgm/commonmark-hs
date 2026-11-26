@@ -1106,7 +1106,9 @@ rawHtmlSpec = BlockSpec
          (rawHtmlType, toks) <- withRaw $
            do nonindentSpaces
               symbol '<'
-              ty <- choice $ map (\n -> n <$ startCond n) [1..7]
+              -- look ahead, so that the end condition is checked on the
+              -- whole line: "<!-->" and "<?>" end where they start
+              ty <- lookAhead $ choice $ map (\n -> n <$ startCond n) [1..7]
               -- some blocks can end on same line
               finished <- option False $ do
                  guard (ty /= 6 && ty /= 7)

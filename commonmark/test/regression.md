@@ -549,3 +549,24 @@ Whitespace between the link destination and `)`, without a title
 <p><img src="/u" alt="e" /></p>
 ````````````````````````````````
 
+An HTML block whose first line also meets its end condition contains
+just that line, including `<?>`, `<!-->` and `<!--->`
+
+```````````````````````````````` example
+<?>
+foo
+
+<!-->
+bar
+
+<!--->
+baz
+.
+<?>
+<p>foo</p>
+<!-->
+<p>bar</p>
+<!--->
+<p>baz</p>
+````````````````````````````````
+

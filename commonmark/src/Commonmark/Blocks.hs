@@ -1113,9 +1113,11 @@ rawHtmlSpec = BlockSpec
                  endCond ty
                  return True
               when (ty == 7) $ do
-                 -- type 7 blocks can't interrupt a paragraph
+                 -- type 7 blocks can't interrupt a paragraph,
+                 -- including a lazy continuation line of one
                  (n:_) <- nodeStack <$> getState
                  guard $ not $ blockParagraph (bspec n)
+                 getState >>= guard . not . maybeLazy
               skipWhile (not . hasType LineEnd)
               -- we use 0 as a code to indicate that the block is closed
               return $! if finished then 0 else ty

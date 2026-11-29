@@ -549,3 +549,24 @@ Whitespace between the link destination and `)`, without a title
 <p><img src="/u" alt="e" /></p>
 ````````````````````````````````
 
+An HTML block of type 7 can't interrupt a paragraph, so a line that
+would start one after a paragraph in a container is a lazy
+continuation line
+
+```````````````````````````````` example
+> a
+<a href="x">
+
+- b
+<span>
+.
+<blockquote>
+<p>a
+<a href="x"></p>
+</blockquote>
+<ul>
+<li>b
+<span></li>
+</ul>
+````````````````````````````````
+

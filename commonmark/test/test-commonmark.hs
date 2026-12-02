@@ -175,6 +175,9 @@ pathologicalCases =
     , (sx <> " pattern [ (](",
        n "[ (](",
        "<p>" <> n "[ (](" <> "</p>\n")
+    , (sx <> " inline links",
+       n "[a](b) ",
+       "<p>" <> rep (x - 1) "<a href=\"b\">a</a> " <> "<a href=\"b\">a</a></p>\n")
     , ("nested brackets " <> sx <> " deep",
        n "[" <> "a" <> n "]",
        "<p>" <> n "[" <> "a" <> n "]" <> "</p>\n")

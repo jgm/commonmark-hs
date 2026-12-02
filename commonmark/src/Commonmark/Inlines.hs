@@ -919,10 +919,11 @@ processBs bracketedSpecs st =
                          -- in the event that newpos is not at the
                          -- beginning of a chunk, we need to re-chunk
                          -- with those tokens and everything after them
+                         -- suffixToks is in source order: stop at the
+                         -- first token after the link.
                          missingtoks =
-                           [t | t <- suffixToks
-                              , tokPos t >= newpos
-                              , maybe True (tokPos t <) firstAfterTokPos]
+                           takeWhile (\t -> maybe True (tokPos t <) firstAfterTokPos)
+                             (dropWhile (\t -> tokPos t < newpos) suffixToks)
                          addMissing =
                            if null missingtoks
                               then id

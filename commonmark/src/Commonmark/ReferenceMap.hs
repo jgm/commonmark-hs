@@ -27,7 +27,7 @@ data LinkInfo = LinkInfo{ linkDestination :: !Text
                             -- ^ Position of the reference link definition
                             -- for references links.
                         }
-     deriving (Show, Typeable)
+     deriving (Show)
 
 emptyReferenceMap :: ReferenceMap
 emptyReferenceMap = ReferenceMap M.empty

@@ -14,7 +14,7 @@ import           Unicode.Char    (isAlphaNum, isMark)
 import           Unicode.Char.General.Compat  (isSpace)
 import           Data.Text       (Text)
 import qualified Data.Text       as T
-import           Data.Data       (Data, Typeable)
+import           Data.Data       (Data)
 import           Text.Parsec.Pos
 import           Data.Text.Normalize (normalize, NormalizationMode(NFC))
 
@@ -22,7 +22,7 @@ data Tok = Tok { tokType     :: !TokType
                , tokPos      :: !SourcePos
                , tokContents :: {-# UNPACK #-} !Text
                }
-               deriving (Show, Eq, Data, Typeable)
+               deriving (Show, Eq, Data)
 
 data TokType =
        Spaces
@@ -30,7 +30,7 @@ data TokType =
      | LineEnd
      | WordChars
      | Symbol {-# UNPACK #-} !Char
-     deriving (Show, Eq, Ord, Data, Typeable)
+     deriving (Show, Eq, Ord, Data)
 
 -- | Convert a 'Text' into a list of 'Tok'. The first parameter
 -- species the source name.  The text is normalized to NFC, and

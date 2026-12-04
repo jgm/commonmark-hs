@@ -27,12 +27,11 @@ where
 import           Data.Data            (Data)
 import           Data.Text            (Text)
 import qualified Data.Text            as T
-import           Data.Typeable        (Typeable)
 import           Text.Parsec.Pos      (SourcePos, sourceColumn, sourceLine,
                                        sourceName)
 
 newtype Format = Format Text
-  deriving (Show, Data, Typeable)
+  deriving (Show, Data)
 
 instance Eq Format where
   (Format t1) == (Format t2) = T.toCaseFold t1 == T.toCaseFold t2
@@ -40,7 +39,7 @@ instance Eq Format where
 data ListSpacing =
        TightList
      | LooseList
-     deriving (Show, Ord, Eq, Data, Typeable)
+     deriving (Show, Ord, Eq, Data)
 
 data EnumeratorType =
        Decimal
@@ -48,19 +47,19 @@ data EnumeratorType =
      | LowerAlpha
      | UpperRoman
      | LowerRoman
-     deriving (Show, Ord, Eq, Data, Typeable)
+     deriving (Show, Ord, Eq, Data)
 
 data DelimiterType =
        Period
      | OneParen
      | TwoParens
-     deriving (Show, Ord, Eq, Data, Typeable)
+     deriving (Show, Ord, Eq, Data)
 
 data ListType =
        BulletList !Char
      | OrderedList !Int !EnumeratorType !DelimiterType
      -- first Text is before, second Text is after enumerator
-     deriving (Show, Ord, Eq, Data, Typeable)
+     deriving (Show, Ord, Eq, Data)
 
 class (Monoid a, Show a, Rangeable a, HasAttributes a) => IsInline a where
   lineBreak :: a
@@ -123,7 +122,7 @@ instance {-# OVERLAPPABLE #-} (Applicative f, Monoid (f il), Show (f il), Monoid
 
 newtype SourceRange = SourceRange
         { unSourceRange :: [(SourcePos, SourcePos)] }
-  deriving (Eq, Ord, Data, Typeable)
+  deriving (Eq, Ord, Data)
 
 instance Semigroup SourceRange where
   (SourceRange xs) <> (SourceRange ys) =

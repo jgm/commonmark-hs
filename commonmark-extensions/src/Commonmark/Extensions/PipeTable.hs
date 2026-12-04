@@ -30,7 +30,7 @@ data ColAlignment = LeftAlignedCol
                   | CenterAlignedCol
                   | RightAlignedCol
                   | DefaultAlignedCol
-                  deriving (Show, Eq, Data, Typeable)
+                  deriving (Show, Eq, Data)
 
 data PipeTableData = PipeTableData
      { pipeTableAlignments :: [ColAlignment]
@@ -39,7 +39,7 @@ data PipeTableData = PipeTableData
      , pipeTableCellCount  :: !Int
      , pipeTableHeaders    :: [[Tok]]
      , pipeTableRows       :: [[[Tok]]] -- in reverse order
-     } deriving (Show, Eq, Data, Typeable)
+     } deriving (Show, Eq, Data)
 
 class HasPipeTable il bl where
   pipeTable :: [ColAlignment] -> [il] -> [[il]] -> bl

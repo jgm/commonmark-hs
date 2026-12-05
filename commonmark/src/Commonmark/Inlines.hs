@@ -205,12 +205,12 @@ parseChunks bspecs specs ilParsers attrParser rm ts =
    precedingTokTypeMap = {-# SCC precedingTokTypeMap #-}fst $! foldl' go  (mempty, LineEnd) ts
    go (!m, !prevTy) (Tok !ty !pos _) =
      case ty of
-       Symbol c | isDelimChar c   -> (M.insert pos prevTy m, ty)
+       Symbol c | isDelimChar c   -> (M.insert (PosKey pos) prevTy m, ty)
        -- record word tokens preceded by a symbol, so that extensions
        -- (e.g. autolinks) can check what precedes them; a word token
        -- not in the map is preceded by whitespace or begins the input
        -- (adjacent word characters are merged by the tokenizer):
-       WordChars | Symbol _ <- prevTy -> (M.insert pos prevTy m, ty)
+       WordChars | Symbol _ <- prevTy -> (M.insert (PosKey pos) prevTy m, ty)
        _                          -> (m, ty)
 
 data Chunk a = Chunk
@@ -235,7 +235,7 @@ data IPState m = IPState
                                -- record of lengths of
                                -- backtick spans so we don't scan in vain
      , ipReferenceMap       :: !ReferenceMap
-     , precedingTokTypes    :: M.Map SourcePos TokType
+     , precedingTokTypes    :: M.Map PosKey TokType
      , attributeParser      :: InlineParser m Attributes
      }
 
@@ -403,7 +403,7 @@ pDelimChunk specmap isDelimChar = do
   let toks = tok:more
   st <- getState
   next <- option LineEnd (tokType <$> lookAhead anyTok)
-  let precedingTokType = M.lookup pos (precedingTokTypes st)
+  let precedingTokType = M.lookup (PosKey pos) (precedingTokTypes st)
   let precededByWhitespace = case precedingTokType of
                                Just Spaces        -> True
                                Just UnicodeSpace  -> True
@@ -498,7 +498,7 @@ getReferenceMap = ipReferenceMap <$> getState
 getPrecedingTokType :: Monad m => InlineParser m (Maybe TokType)
 getPrecedingTokType = do
   pos <- getPosition
-  M.lookup pos . precedingTokTypes <$> getState
+  M.lookup (PosKey pos) . precedingTokTypes <$> getState
 
 pBacktickSpan :: Monad m
               => Tok -> InlineParser m (Either [Tok] [Tok])
@@ -506,9 +506,9 @@ pBacktickSpan tok = do
   ts <- (tok:) <$> many (symbol '`')
   let numticks = length ts
   st' <- getState
-  case dropWhile (<= tokPos tok) <$> IntMap.lookup numticks (backtickSpans st') of
+  case dropWhile (`posLE` tokPos tok) <$> IntMap.lookup numticks (backtickSpans st') of
      Just (pos'':ps) -> do
-          codetoks <- many $ satisfyTok (\tok' -> tokPos tok' < pos'')
+          codetoks <- many $ satisfyTok (\tok' -> tokPos tok' `posLT` pos'')
           backticks <- many $ satisfyTok (hasType (Symbol '`'))
           guard $ length backticks == numticks
           updateState $ \st ->
@@ -619,7 +619,7 @@ processEmphasis xs =
 prettyCursors :: (IsInline a) => Cursor (Chunk a) -> Cursor (Chunk a) -> String
 prettyCursors left right =
   toS (reverse $ befores left) <> (maybe "" (inBrs . toS . (:[])) (center left)) <>
-  if (chunkPos <$> center left) == (chunkPos <$> center right)
+  if maybePosEq (chunkPos <$> center left) (chunkPos <$> center right)
      then toS (afters right)
      else toS (middles) <> (maybe "" (inBrs . toS . (:[])) (center right)) <>
           toS (afters right)
@@ -666,7 +666,7 @@ processEm st =
          | delimsMatch chunk closedelim ->
            let closelen = length ts
                opendelim = chunk
-               contents = takeWhile (\ch -> chunkPos ch /= closePos)
+               contents = takeWhile (\ch -> not (chunkPos ch `posEq` closePos))
                           (afters left)
                openlen = length (chunkToks opendelim)
                fallbackConstructor x = str (T.singleton c) <> x <>
@@ -704,7 +704,7 @@ processEm st =
                 , leftCursor = newcursor
                 }
 
-         | Just (chunkPos chunk) <=
+         | maybe False (chunkPos chunk `posLE`) $
              M.lookup (T.pack ([c, if canopen then '1' else '0']
                                  ++ show (length ts `mod` 3))) bottoms ->
                   processEm
@@ -841,7 +841,7 @@ processBs bracketedSpecs st =
                          }
 
        (Just chunk, Just chunk')
-         | chunkPos chunk < bottom ->
+         | chunkPos chunk `posLT` bottom ->
             processBs bracketedSpecs
                        st { leftCursor = moveRight right
                           , rightCursor = moveRight right
@@ -852,7 +852,7 @@ processBs bracketedSpecs st =
 
        (Just opener@(Chunk Delim{ delimType = '[' } _ _),
         Just closer@(Chunk Delim{ delimType = ']'} closePos _)) ->
-          let chunksinside = takeWhile (\ch -> chunkPos ch /= closePos)
+          let chunksinside = takeWhile (\ch -> not (chunkPos ch `posEq` closePos))
                                (afters left)
               key = if middleHasBracket st
                        then ""
@@ -870,7 +870,7 @@ processBs bracketedSpecs st =
                          , case bracketedPrefix s of
                                 Just c  -> Just c == prefixChar
                                 Nothing -> True
-                         , maybe True  (< chunkPos opener)
+                         , maybe True  (`posLT` chunkPos opener)
                             (M.lookup (bracketedName s) bottoms) ]
 
               suffixToks = mconcat (map chunkToks (afters right))
@@ -922,8 +922,8 @@ processBs bracketedSpecs st =
                          -- suffixToks is in source order: stop at the
                          -- first token after the link.
                          missingtoks =
-                           takeWhile (\t -> maybe True (tokPos t <) firstAfterTokPos)
-                             (dropWhile (\t -> tokPos t < newpos) suffixToks)
+                           takeWhile (\t -> maybe True (tokPos t `posLT`) firstAfterTokPos)
+                             (dropWhile (\t -> tokPos t `posLT` newpos) suffixToks)
                          addMissing =
                            if null missingtoks
                               then id
@@ -1107,3 +1107,8 @@ pReferenceLink rm key = do
                 then key
                 else lab
   maybe mzero return $! lookupReference key' rm
+
+maybePosEq :: Maybe SourcePos -> Maybe SourcePos -> Bool
+maybePosEq (Just a) (Just b) = posEq a b
+maybePosEq Nothing Nothing = True
+maybePosEq _ _ = False

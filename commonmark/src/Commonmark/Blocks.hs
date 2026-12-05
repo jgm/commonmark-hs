@@ -194,7 +194,7 @@ doBlockStarts specs = do
   let failurePosMap = failurePositions st'
   let specs' = foldr (\spec sps ->
                         case M.lookup (blockType spec) failurePosMap of
-                          Just pos' | initPos < pos' -> sps
+                          Just pos' | initPos `posLT` pos' -> sps
                           _ -> spec:sps) [] specs
   go initPos specs'
  where
@@ -206,7 +206,7 @@ doBlockStarts specs = do
       BlockStartMatch -> return ()
       BlockStartNoMatchBefore pos -> do
         setParserState pst
-        unless (pos == initPos) $
+        unless (pos `posEq` initPos) $
           updateState $ \st ->
              st{ failurePositions =
                   M.insert (blockType spec)
@@ -417,9 +417,9 @@ addRange (Node b _)
    where
      go [] = []
      go ((!startpos1, !endpos1):(!startpos2, !endpos2):rest)
-       | startpos1 == startpos2
-       , endpos1 == endpos2   = go ((startpos1, endpos2):rest)
-       | endpos1 == startpos2 = go ((startpos1, endpos2):rest)
+       | startpos1 `posEq` startpos2
+       , endpos1 `posEq` endpos2   = go ((startpos1, endpos2):rest)
+       | endpos1 `posEq` startpos2 = go ((startpos1, endpos2):rest)
      go (x:xs) = x : go xs
 
 -- Add a new node to the block stack.  If current tip can contain

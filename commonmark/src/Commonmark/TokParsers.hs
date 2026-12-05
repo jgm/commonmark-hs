@@ -135,7 +135,7 @@ withRaw parser = do
   res <- parser
   newpos <- getPosition
   let getrawtoks (t:ts)
-        | tokPos t < newpos = t : getrawtoks ts
+        | tokPos t `posLT` newpos = t : getrawtoks ts
       getrawtoks _ = []
   let rawtoks = getrawtoks toks
   return (res, rawtoks)

@@ -8,6 +8,11 @@ module Commonmark.Tokens
   , SourcePos
   , tokenize
   , untokenize
+  , comparePos
+  , posLT
+  , posLE
+  , posEq
+  , PosKey(..)
   ) where
 
 import           Unicode.Char    (isAlphaNum, isMark)
@@ -85,3 +90,33 @@ tokenize name =
 untokenize :: [Tok] -> Text
 untokenize = {-# SCC untokenize #-} mconcat . map tokContents
 
+
+-- | Compare source positions by line and column before the source
+-- name.  The derived 'Ord' instance of 'SourcePos' compares the
+-- name first, which is slow because it is usually the same (often a
+-- long file path) for all positions.
+comparePos :: SourcePos -> SourcePos -> Ordering
+comparePos a b =
+  compare (sourceLine a) (sourceLine b) <>
+  compare (sourceColumn a) (sourceColumn b) <>
+  compare (sourceName a) (sourceName b)
+
+posLT :: SourcePos -> SourcePos -> Bool
+posLT a b = comparePos a b == LT
+
+posLE :: SourcePos -> SourcePos -> Bool
+posLE a b = comparePos a b /= GT
+
+posEq :: SourcePos -> SourcePos -> Bool
+posEq a b = sourceLine a == sourceLine b &&
+            sourceColumn a == sourceColumn b &&
+            sourceName a == sourceName b
+
+-- | A 'SourcePos' ordered with 'comparePos', for use as a map key.
+newtype PosKey = PosKey SourcePos
+
+instance Eq PosKey where
+  PosKey a == PosKey b = posEq a b
+
+instance Ord PosKey where
+  compare (PosKey a) (PosKey b) = comparePos a b

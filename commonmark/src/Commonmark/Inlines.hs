@@ -619,7 +619,7 @@ processEmphasis xs =
 prettyCursors :: (IsInline a) => Cursor (Chunk a) -> Cursor (Chunk a) -> String
 prettyCursors left right =
   toS (reverse $ befores left) <> (maybe "" (inBrs . toS . (:[])) (center left)) <>
-  if maybePosEq (chunkPos <$> center left) (chunkPos <$> center right)
+  if (chunkPos <$> center left) == (chunkPos <$> center right)
      then toS (afters right)
      else toS (middles) <> (maybe "" (inBrs . toS . (:[])) (center right)) <>
           toS (afters right)
@@ -1108,7 +1108,3 @@ pReferenceLink rm key = do
                 else lab
   maybe mzero return $! lookupReference key' rm
 
-maybePosEq :: Maybe SourcePos -> Maybe SourcePos -> Bool
-maybePosEq (Just a) (Just b) = posEq a b
-maybePosEq Nothing Nothing = True
-maybePosEq _ _ = False

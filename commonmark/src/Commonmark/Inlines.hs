@@ -377,15 +377,9 @@ pChunk specmap attrParser ilParsers isDelimChar =
     (res, ts) <- withRaw $
          ({-# SCC attrParser #-} AddAttributes <$> attrParser)
          <|>
-         {-# SCC pInline #-} (Parsed <$> pInline ilParsers)
+         {-# SCC pInline #-} (Parsed <$> pInline ilParsers isDelimChar)
     return $! Chunk res pos ts
   <|> ({-# SCC pDelimChunk #-} pDelimChunk specmap isDelimChar)
-  <|> (do t <- anyTok
-          endpos <- getPosition
-          return $! Chunk
-            (Parsed $ ranged (SourceRange [(tokPos t,endpos)])
-              (str $ tokContents t))
-            (tokPos t) [t])
 
 pDelimChunk :: (IsInline a, Monad m)
             => FormattingSpecMap a
@@ -457,17 +451,30 @@ withAttributes p = do
 
 pInline :: (IsInline a, Monad m)
         => [InlineParser m a]
+        -> (Char -> Bool)
         -> InlineParser m a
-pInline ilParsers =
+pInline ilParsers isDelimChar =
   mconcat <$> many1 oneInline
     where
-     oneInline = withAttributes $ do
+     oneInline = withAttributes $ parsed <|> fallback
+     parsed = do
        toks <- getInput
        res <- choice ilParsers
        endpos <- getPosition
        let range = rangeFromToks
-                 (takeWhile ((< endpos) . tokPos) toks) endpos
+                 (takeWhile ((`posLT` endpos) . tokPos) toks) endpos
        return $! ranged range res
+     -- A token that no inline parser handles, and that isn't a
+     -- delimiter (which pDelimChunk handles), is just literal text.
+     -- Handling it here, rather than in a separate chunk, means that
+     -- punctuation doesn't break up chunks of ordinary text.
+     fallback = do
+       t <- satisfyTok (\case
+                          Tok (Symbol c) _ _ -> not (isDelimChar c)
+                          _                  -> True)
+       endpos <- getPosition
+       return $! ranged (SourceRange [(tokPos t,endpos)])
+                   (str $ tokContents t)
 
 rangeFromToks :: [Tok] -> SourcePos -> SourceRange
 rangeFromToks [] _ = SourceRange mempty

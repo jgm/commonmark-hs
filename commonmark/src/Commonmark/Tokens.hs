@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE BangPatterns #-}
@@ -43,46 +44,68 @@ data TokType =
 -- (section 2.3, Insecure characters).
 tokenize :: String -> Text -> [Tok]
 tokenize name =
-  {-# SCC tokenize #-} go (initialPos name) . T.groupBy f .
-    T.replace "\x0" "\xFFFD" . normalize NFC
+  {-# SCC tokenize #-} go (initialPos name) . normalizeNFC
   where
     -- We group \r\n, consecutive spaces, and consecutive alphanums;
-    -- everything else gets in a token by itself.
-    f '\r' '\n' = True
-    f ' ' ' '   = True
-    f x   y     = isWordChar x && isWordChar y
+    -- everything else gets in a token by itself.  We scan the text
+    -- directly with T.span rather than using T.groupBy, which is
+    -- considerably slower; the token contents are slices of the
+    -- input, so no text is copied.
+    go !pos t =
+      case T.uncons t of
+        Nothing
+          | sourceColumn pos > 1 -> [Tok LineEnd pos ""]
+            -- ensure we always have a completed line
+          | otherwise -> []
+        Just (c, rest) ->
+          case c of
+            ' '  -> let (sps, rest') = T.span (== ' ') t
+                        !len = T.length sps
+                    in Tok Spaces pos sps :
+                       go (incSourceColumn pos len) rest'
+            '\t' -> Tok Spaces pos (T.take 1 t) :
+                    go (incSourceColumn pos
+                          (4 - (sourceColumn pos - 1) `mod` 4)) rest
+            '\r' -> let !len = case T.uncons rest of
+                                 Just ('\n', _) -> 2
+                                 _              -> 1
+                    in Tok LineEnd pos (T.take len t) :
+                       go (incSourceLine (setSourceColumn pos 1) 1)
+                          (T.drop len t)
+            '\n' -> Tok LineEnd pos (T.take 1 t) :
+                    go (incSourceLine (setSourceColumn pos 1) 1) rest
+            -- U+0000 is replaced with U+FFFD (spec section 2.3)
+            '\0' -> Tok (Symbol '\xFFFD') pos "\xFFFD" :
+                    go (incSourceColumn pos 1) rest
+            _ | isWordChar c ->
+                    let (ws, rest') = T.span isWordChar t
+                        !len = T.length ws
+                    in Tok WordChars pos ws :
+                       go (incSourceColumn pos len) rest'
+              | isSpace c ->
+                    Tok UnicodeSpace pos (T.take 1 t) :
+                    go (incSourceColumn pos 1) rest
+              | otherwise ->
+                    Tok (Symbol c) pos (T.take 1 t) :
+                    go (incSourceColumn pos 1) rest
 
-    isWordChar c  = isAlphaNum c || isMark c
+-- | Fast path for ASCII characters, which are by far the most
+-- common, avoiding lookups in the Unicode property tables.
+isWordChar :: Char -> Bool
+isWordChar c
+  | c < '\x80' = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                 (c >= '0' && c <= '9')
+  | otherwise  = isAlphaNum c || isMark c
+{-# INLINE isWordChar #-}
 
-    go !pos []
-      | sourceColumn pos > 1 = [Tok LineEnd pos ""]
-        -- ensure we always have a completed line
-      | otherwise = []
-    go !pos (!t:ts) = -- note that t:ts are guaranteed to be nonempty
-      case T.head t of
-         ' ' ->  Tok Spaces pos t :
-                 go (incSourceColumn pos (T.length t)) ts
-         '\t' -> Tok Spaces pos t :
-                 go (incSourceColumn pos
-                       (4 - (sourceColumn pos - 1) `mod` 4)) ts
-         -- groupBy compares with the first character of the group, so
-         -- \r\n\n is one group: split off any \n after the \r\n.
-         '\r' -> let (le, rest) = T.splitAt 2 t
-                 in Tok LineEnd pos le :
-                    go (incSourceLine (setSourceColumn pos 1) 1)
-                       (map T.singleton (T.unpack rest) ++ ts)
-         '\n' -> Tok LineEnd pos t :
-                 go (incSourceLine (setSourceColumn pos 1) 1) ts
-         thead
-           | isWordChar thead ->
-                 Tok WordChars pos t :
-                 go (incSourceColumn pos (T.length t)) ts
-           | isSpace thead ->
-                 Tok UnicodeSpace pos t :
-                 go (incSourceColumn pos 1) ts
-           | otherwise ->
-                 Tok (Symbol thead) pos t :
-                 go (incSourceColumn pos 1) ts
+-- | Normalize to NFC.  ASCII text is already in NFC, so we can
+-- skip normalization (which copies the text) in that common case.
+normalizeNFC :: Text -> Text
+normalizeNFC t
+#if MIN_VERSION_text(2,0,2)
+  | T.isAscii t = t
+#endif
+  | otherwise   = normalize NFC t
 
 -- | Reverses 'tokenize'.  @untokenize . tokenize@ should be
 -- the identity on text that is NFC-normalized and does not

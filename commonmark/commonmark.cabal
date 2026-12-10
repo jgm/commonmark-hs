@@ -114,7 +114,10 @@ benchmark benchmark-commonmark
      , base >= 4.9 && < 5
      , text
      , tasty-bench
+  -- specialise the parsers to the concrete types, as users
+  -- such as pandoc do; see the -fexpose-all-unfoldings above.
   ghc-options: -threaded -rtsopts -with-rtsopts=-K10K -with-rtsopts=-kc10K
+               -fspecialise-aggressively
   if impl(ghc >= 8.10)
     ghc-options:      -Wunused-packages
   default-language: Haskell2010

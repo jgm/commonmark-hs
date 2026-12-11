@@ -10,6 +10,7 @@ where
 import Commonmark.Types
 import Commonmark.Syntax
 import Commonmark.Inlines
+import Commonmark.Tokens (TokType(..))
 import Commonmark.Html
 import Commonmark.SourceMap
 import Commonmark.TokParsers (symbol)
@@ -33,7 +34,7 @@ smartPunctuationSpec :: (Monad m, IsBlock il bl, IsInline il, HasQuoted il)
                      => SyntaxSpec m il bl
 smartPunctuationSpec = mempty
   { syntaxFormattingSpecs = [singleQuotedSpec, doubleQuotedSpec]
-  , syntaxInlineParsers = [pEllipses, pDash]
+  , syntaxInlineParsers = [startsWith [Symbol '.'] pEllipses, startsWith [Symbol '-'] pDash]
   }
 
 singleQuotedSpec :: (IsInline il, HasQuoted il) => FormattingSpec il

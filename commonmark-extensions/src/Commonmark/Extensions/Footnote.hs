@@ -66,7 +66,7 @@ footnoteSpec :: (Monad m, Typeable m, IsBlock il bl, IsInline il,
              => SyntaxSpec m il bl
 footnoteSpec = mempty
   { syntaxBlockSpecs = [footnoteBlockSpec]
-  , syntaxInlineParsers = [withAttributes pFootnoteRef]
+  , syntaxInlineParsers = [startsWith [Symbol '['] (withAttributes pFootnoteRef)]
   , syntaxFinalParsers = [addFootnoteList]
   }
 

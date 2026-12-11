@@ -166,7 +166,7 @@ rawAttributeSpec :: (Monad m, IsBlock il bl)
                          => SyntaxSpec m il bl
 rawAttributeSpec = mempty
   { syntaxBlockSpecs = [ rawAttributeBlockSpec ]
-  , syntaxInlineParsers = [ pRawSpan ]
+  , syntaxInlineParsers = [ startsWith [Symbol '`'] pRawSpan ]
   }
 
 rawAttributeBlockSpec :: (Monad m, IsBlock il bl)

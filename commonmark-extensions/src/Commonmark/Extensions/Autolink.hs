@@ -15,7 +15,8 @@ import Data.Text (Text)
 autolinkSpec :: (Monad m, IsBlock il bl, IsInline il)
              => SyntaxSpec m il bl
 autolinkSpec = mempty
-  { syntaxInlineParsers = [parseAutolink]
+  { syntaxInlineParsers = [startsWith [WordChars, Symbol '.', Symbol '-', Symbol '_', Symbol '+']
+                             parseAutolink]
   }
 
 parseAutolink :: (Monad m, IsInline a) => InlineParser m a

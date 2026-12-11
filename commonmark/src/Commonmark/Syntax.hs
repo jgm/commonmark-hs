@@ -21,8 +21,9 @@ data SyntaxSpec m il bl = SyntaxSpec
         -- ^ Defines bracketed inline containers (inli, image)
      , syntaxFormattingSpecs :: [FormattingSpec il]
         -- ^ Defines formatted inline containers (strong, emph)
-     , syntaxInlineParsers   :: [InlineParser m il]
-        -- ^ Defines inline elements that don't contain inlines
+     , syntaxInlineParsers   :: [InlineParserSpec m il]
+        -- ^ Defines inline elements that don't contain inlines,
+        -- with the types of token they can start with
      , syntaxFinalParsers    :: [BlockParser m il bl bl]
         -- ^ Run at the end of document, e.g. to collect footnotes
      , syntaxAttributeParsers
@@ -57,7 +58,7 @@ defaultSyntaxSpec = SyntaxSpec
   { syntaxBlockSpecs          = defaultBlockSpecs
   , syntaxBracketedSpecs      = defaultBracketedSpecs
   , syntaxFormattingSpecs     = defaultFormattingSpecs
-  , syntaxInlineParsers       = [defaultInlineParser]
+  , syntaxInlineParsers       = [defaultInlineParserSpec]
   , syntaxFinalParsers        = []
   , syntaxAttributeParsers    = []
   }

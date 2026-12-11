@@ -12,7 +12,7 @@ import Commonmark.Tokens
 hardLineBreaksSpec :: (Monad m, IsBlock il bl, IsInline il)
                    => SyntaxSpec m il bl
 hardLineBreaksSpec = mempty
-  { syntaxInlineParsers = [ hardLineBreakParser ]
+  { syntaxInlineParsers = [ startsWith [LineEnd] hardLineBreakParser ]
   }
 
 hardLineBreakParser :: (Monad m, IsInline a) => InlineParser m a

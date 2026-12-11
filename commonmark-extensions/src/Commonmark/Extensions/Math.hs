@@ -21,7 +21,7 @@ import Data.Char (isDigit)
 mathSpec :: (Monad m, IsBlock il bl, IsInline il, HasMath il)
          => SyntaxSpec m il bl
 mathSpec = mempty
-  { syntaxInlineParsers = [withAttributes parseMath]
+  { syntaxInlineParsers = [startsWith [Symbol '$'] (withAttributes parseMath)]
   }
 
 class HasMath a where

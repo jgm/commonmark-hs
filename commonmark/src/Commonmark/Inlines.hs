@@ -10,8 +10,12 @@
 module Commonmark.Inlines
   ( mkInlineParser
   , defaultInlineParser
+  , defaultInlineParserSpec
   , IPState
   , InlineParser
+  , InlineParserSpec(..)
+  , anyTokenStart
+  , startsWith
   , getReferenceMap
   , getPrecedingTokType
   , FormattingSpec(..)
@@ -59,7 +63,8 @@ import           Data.List                  (foldl')
 import           Unicode.Char               (isAscii, isAlpha)
 import qualified Data.IntMap.Strict         as IntMap
 import qualified Data.Map.Strict            as M
-import           Data.Maybe                 (isJust, mapMaybe, listToMaybe, maybeToList)
+import           Data.Maybe                 (fromMaybe, isJust, mapMaybe,
+                                             listToMaybe, maybeToList)
 import qualified Data.Set                   as Set
 import           Data.Text                  (Text)
 import qualified Data.Text                  as T
@@ -71,12 +76,15 @@ import           Text.Parsec.Pos
 mkInlineParser :: (Monad m, IsInline a)
                => [BracketedSpec a]
                -> [FormattingSpec a]
-               -> [InlineParser m a]
+               -> [InlineParserSpec m a]
                -> [InlineParser m Attributes]
                -> ReferenceMap
                -> [Tok]
                -> m (Either ParseError a)
-mkInlineParser bracketedSpecs formattingSpecs ilParsers attrParsers rm toks = do
+mkInlineParser bracketedSpecs formattingSpecs ilParserSpecs attrParsers =
+ -- the dispatch table is computed once, outside the lambda, and
+ -- shared by all the calls to the inline parser
+ let ilParsers = mkDispatch ilParserSpecs in \rm toks -> do
   let iswhite t = hasType Spaces t || hasType LineEnd t
   let attrParser = choice attrParsers
   let go chunksAlreadyParsed toks' bottoms = do
@@ -104,6 +112,14 @@ mkInlineParser bracketedSpecs formattingSpecs ilParsers attrParsers rm toks = do
          Left err     -> Left err
          Right chunks ->
            (Right . unChunks . processEmphasis) chunks
+
+-- | 'defaultInlineParser' with the types of token it can start
+-- with.  Keep these in sync with the cases it handles.
+defaultInlineParserSpec :: (Monad m, IsInline a) => InlineParserSpec m a
+defaultInlineParserSpec =
+  startsWith [ WordChars, LineEnd, Spaces, UnicodeSpace
+             , Symbol '\\', Symbol '`', Symbol '&', Symbol '<' ]
+    defaultInlineParser
 
 defaultInlineParser :: (Monad m, IsInline a) => InlineParser m a
 defaultInlineParser =
@@ -178,7 +194,7 @@ unChunks = {-# SCC unChunks #-} foldl' mappend mempty . go
 parseChunks :: (Monad m, IsInline a)
             => [BracketedSpec a]
             -> [FormattingSpec a]
-            -> [InlineParser m a]
+            -> (TokType -> [InlineParser m a])
             -> InlineParser m Attributes
             -> ReferenceMap
             -> [Tok]
@@ -240,6 +256,35 @@ data IPState m = IPState
      }
 
 type InlineParser m = ParsecT [Tok] (IPState m) (StateT Enders m)
+
+-- | An inline parser, together with the types of token it can
+-- start with ('Nothing' if it can start with any token).  The
+-- parser is only tried at tokens of these types, which saves a
+-- lot of work, since inline parsers are tried at every token.
+data InlineParserSpec m a = InlineParserSpec
+     { inlineParserStartsWith :: Maybe [TokType]
+     , inlineParserParser     :: InlineParser m a
+     }
+
+-- | An inline parser that can start with any token.
+anyTokenStart :: InlineParser m a -> InlineParserSpec m a
+anyTokenStart = InlineParserSpec Nothing
+
+-- | An inline parser that can only start with tokens of the
+-- given types.
+startsWith :: [TokType] -> InlineParser m a -> InlineParserSpec m a
+startsWith tys = InlineParserSpec (Just tys)
+
+-- | Returns the parsers that can start with a token of a given
+-- type, in their original order.
+mkDispatch :: [InlineParserSpec m a] -> TokType -> [InlineParser m a]
+mkDispatch specs = \ty -> fromMaybe anyStart (M.lookup ty table)
+  where
+    anyStart = [p | InlineParserSpec Nothing p <- specs]
+    table = M.fromSet
+              (\ty -> [p | InlineParserSpec st p <- specs
+                         , maybe True (ty `elem`) st])
+              (Set.fromList (concat (mapMaybe inlineParserStartsWith specs)))
 
 --- Formatting specs:
 
@@ -369,7 +414,7 @@ getBacktickSpans = go 0 (initialPos "")
 pChunk :: (IsInline a, Monad m)
        => FormattingSpecMap a
        -> InlineParser m Attributes
-       -> [InlineParser m a]
+       -> (TokType -> [InlineParser m a])
        -> (Char -> Bool)
        -> InlineParser m (Chunk a)
 pChunk specmap attrParser ilParsers isDelimChar =
@@ -450,7 +495,7 @@ withAttributes p = do
   option x $ (`addAttributes` x) <$> attrParser
 
 pInline :: (IsInline a, Monad m)
-        => [InlineParser m a]
+        => (TokType -> [InlineParser m a])
         -> (Char -> Bool)
         -> InlineParser m a
 pInline ilParsers isDelimChar =
@@ -459,7 +504,9 @@ pInline ilParsers isDelimChar =
      oneInline = withAttributes $ parsed <|> fallback
      parsed = do
        toks <- getInput
-       res <- choice ilParsers
+       res <- case toks of
+                t:_ -> choice (ilParsers (tokType t))
+                []  -> mzero
        endpos <- getPosition
        let range = rangeFromToks
                  (takeWhile ((`posLT` endpos) . tokPos) toks) endpos

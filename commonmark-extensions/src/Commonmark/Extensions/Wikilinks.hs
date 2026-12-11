@@ -13,6 +13,7 @@ import Commonmark.Entity
 import Commonmark.Types
 import Commonmark.Tokens
 import Commonmark.Syntax
+import Commonmark.Inlines (startsWith)
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.Html
@@ -41,7 +42,7 @@ wikilinksSpec :: (Monad m, IsInline il, HasWikilinks il)
               => TitlePosition
               -> SyntaxSpec m il bl
 wikilinksSpec titlepos = mempty
-  { syntaxInlineParsers = [ pWikilink ]
+  { syntaxInlineParsers = [ startsWith [Symbol '['] pWikilink ]
   }
   where
    pWikilink = (nextIsSymbol '[' *>) $ try $ do

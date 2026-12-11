@@ -45,7 +45,16 @@ instance Functor (Cm b) where
 instance Rangeable (Cm b B.Inlines) => IsInline (Cm b B.Inlines) where
   lineBreak = Cm B.linebreak
   softBreak = Cm B.softbreak
-  str t = Cm $ B.text t
+  -- B.text splits its argument into words and spaces using
+  -- T.groupBy, which is costly; str is called on every word, so
+  -- handle the common cases (which B.text treats the same way)
+  -- directly:
+  str t
+    | T.null t                     = Cm mempty
+    | not (T.any isTextSpace t)    = Cm $ B.str t
+    | T.all (== ' ') t             = Cm B.space
+    | otherwise                    = Cm $ B.text t
+    where isTextSpace c = c == ' ' || c == '\t' || c == '\r' || c == '\n'
   entity t = Cm $ B.text $ fromMaybe t $ lookupEntity (T.drop 1 t)
   escapedChar c = Cm $ B.str $ T.singleton c
   emph ils = B.emph <$> ils

@@ -13,6 +13,7 @@ import Commonmark.Inlines
 import Commonmark.Html
 import Commonmark.SourceMap
 import Commonmark.TokParsers (symbol)
+import Commonmark.Extensions.Internal (nextIsSymbol)
 import Text.Parsec
 
 class IsInline il => HasQuoted il where
@@ -42,12 +43,12 @@ doubleQuotedSpec :: (IsInline il, HasQuoted il) => FormattingSpec il
 doubleQuotedSpec = FormattingSpec '"' False False (Just doubleQuoted) Nothing '“'
 
 pEllipses :: (Monad m, IsInline a) => InlineParser m a
-pEllipses = try $ do
+pEllipses = nextIsSymbol '.' *> try (do
   count 3 (symbol '.')
-  return $! str "…"
+  return $! str "…")
 
 pDash :: (Monad m, IsInline a) => InlineParser m a
-pDash = try $ do
+pDash = nextIsSymbol '-' *> try (do
   symbol '-'
   numhyphens <- (+1) . length <$> many1 (symbol '-')
   let (emcount, encount) =
@@ -58,4 +59,4 @@ pDash = try $ do
                | otherwise      -> ((n - 4) `div` 3, 2)
   return $! mconcat $
     replicate emcount (str "—") <>
-    replicate encount (str "–")
+    replicate encount (str "–"))

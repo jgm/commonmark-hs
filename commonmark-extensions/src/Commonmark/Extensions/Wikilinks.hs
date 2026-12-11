@@ -16,6 +16,7 @@ import Commonmark.Syntax
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.Html
+import Commonmark.Extensions.Internal (nextIsSymbol)
 import Text.Parsec
 import Data.Text (Text, strip)
 
@@ -43,7 +44,7 @@ wikilinksSpec titlepos = mempty
   { syntaxInlineParsers = [ pWikilink ]
   }
   where
-   pWikilink = try $ do
+   pWikilink = (nextIsSymbol '[' *>) $ try $ do
      symbol '['
      symbol '['
      notFollowedBy (symbol '[')

@@ -21,6 +21,8 @@ main = do
         ("commonmark +attributes", sample)
     , benchCommonmark (defaultSyntaxSpec <> pipeTableSpec)
         ("commonmark +pipe_table", sample)
+    , benchCommonmark (defaultSyntaxSpec <> gfmExtensions)
+        ("commonmark +gfm", sample)
     ]
 
 benchCommonmark :: SyntaxSpec Identity (Html ()) (Html ())

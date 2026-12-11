@@ -20,13 +20,22 @@ autolinkSpec = mempty
 
 parseAutolink :: (Monad m, IsInline a) => InlineParser m a
 parseAutolink = do
-  void $ lookAhead $ satisfyTok $ \t ->
-    case tokType t of
-      WordChars -> True
-      Symbol c  -> c == '.' || c == '-' || c == '_' || c == '+'
-      _         -> False
+  -- This parser is tried at every word, so first check cheaply,
+  -- without running any parsers, that an autolink could start here:
+  -- www and url autolinks start with particular words, and email
+  -- autolinks with email name tokens followed by @.
+  inp <- getInput
+  guard $ case inp of
+    (Tok WordChars _ w : _)
+      | w `elem` ["www", "http", "https", "ftp"] -> True
+    (t : _) | emailNameTok t -> atFollows inp
+    _ -> False
   (prefix, linktext) <- withRaw $ wwwAutolink <|> urlAutolink <|> emailAutolink
   return $! link (prefix <> untokenize linktext) "" (str . untokenize $ linktext)
+ where
+  atFollows ts = case dropWhile emailNameTok ts of
+                   (Tok (Symbol '@') _ _ : _) -> True
+                   _                          -> False
 
 -- GFM: extended www and url autolinks are recognized only when
 -- preceded by the beginning of a line, whitespace, or one of the
@@ -114,11 +123,13 @@ urlAutolink = try $ do
 
 emailAutolink :: Monad m => InlineParser m Text
 emailAutolink = try $ do
-  let emailNameTok (Tok WordChars _ _) = True
-      emailNameTok (Tok (Symbol c) _ _) =
-         c == '.' || c == '-' || c == '_' || c == '+'
-      emailNameTok _ = False
   skipMany1 $ satisfyTok emailNameTok
   symbol '@'
   validDomain
   return "mailto:"
+
+emailNameTok :: Tok -> Bool
+emailNameTok (Tok WordChars _ _) = True
+emailNameTok (Tok (Symbol c) _ _) =
+   c == '.' || c == '-' || c == '_' || c == '+'
+emailNameTok _ = False

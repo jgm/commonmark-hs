@@ -91,6 +91,7 @@ footnoteBlockSpec = BlockSpec
                             blockData = toDyn (num, lab')
                           , blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '[']
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False

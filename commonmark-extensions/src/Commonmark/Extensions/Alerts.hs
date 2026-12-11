@@ -61,6 +61,7 @@ alertBlockSpec = BlockSpec
                           blockData = toDyn alertType,
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '>']
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False

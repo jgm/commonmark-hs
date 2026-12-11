@@ -12,6 +12,9 @@ module Commonmark.Blocks
   , defaultBlockSpecs
   , BlockStartResult(..)
   , BlockSpec(..)
+  , anyBlockStart
+  , noBlockStart
+  , nonindentedStart
   , BlockData(..)
   , defBlockData
   , BlockNode
@@ -191,8 +194,18 @@ doBlockStarts :: Monad m => [BlockSpec m il bl] -> BlockParser m il bl ()
 doBlockStarts specs = do
   st' <- getState
   initPos <- getPosition
+  -- the indentation and type of the first non-space token, used to
+  -- skip block specs that can't start here without running them:
+  inp <- getInput
+  let (indent, nextType) =
+        case dropWhile (hasType Spaces) inp of
+          t:_ -> (sourceColumn (tokPos t) - sourceColumn initPos, tokType t)
+          []  -> (0, LineEnd)
   let failurePosMap = failurePositions st'
   let specs' = foldr (\spec sps ->
+                        if not (blockCanStart spec indent nextType)
+                           then sps
+                           else
                         case M.lookup (blockType spec) failurePosMap of
                           Just pos' | initPos `posLT` pos' -> sps
                           _ -> spec:sps) [] specs
@@ -278,6 +291,16 @@ data BlockSpec m il bl = BlockSpec
                            -- 'failurePositions' for the line, to ensure
                            -- that future matches won't be attempted until
                            -- after that position).
+     , blockCanStart       :: Int -> TokType -> Bool
+                           -- ^ Given the indentation (in columns) and
+                           -- the type of the first non-space token on
+                           -- the rest of the line, returns False if the
+                           -- block can't start here, so that
+                           -- 'blockStart' needn't be tried.  This is a
+                           -- fast check: it may return True even if the
+                           -- block can't start, but must not return
+                           -- False if it can.  Use 'anyBlockStart' if
+                           -- no such check is possible.
      , blockCanContain     :: BlockSpec m il bl -> Bool -- ^ Returns True if
                            -- this kind of block can contain the specified
                            -- block type.
@@ -304,6 +327,20 @@ data BlockSpec m il bl = BlockSpec
 
 instance Show (BlockSpec m il bl) where
   show bs = "<BlockSpec " ++ T.unpack (blockType bs) ++ ">"
+
+-- | A 'blockCanStart' for blocks that may start anywhere.
+anyBlockStart :: Int -> TokType -> Bool
+anyBlockStart _ _ = True
+
+-- | A 'blockCanStart' for blocks that can never be started by
+-- 'blockStart' (e.g. because it is 'mzero').
+noBlockStart :: Int -> TokType -> Bool
+noBlockStart _ _ = False
+
+-- | A 'blockCanStart' for blocks that start after at most three
+-- spaces of indentation, with a token of one of the given types.
+nonindentedStart :: [TokType] -> Int -> TokType -> Bool
+nonindentedStart tys indent ty = indent <= 3 && ty `elem` tys
 
 defaultBlockSpecs :: (Monad m, IsBlock il bl) => [BlockSpec m il bl]
 defaultBlockSpecs =
@@ -470,6 +507,7 @@ docSpec :: (Monad m, IsBlock il bl, Monoid bl) => BlockSpec m il bl
 docSpec = BlockSpec
      { blockType           = "Doc"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -483,6 +521,7 @@ refLinkDefSpec :: (Monad m, IsBlock il bl)
 refLinkDefSpec = BlockSpec
      { blockType           = "ReferenceLinkDefinition"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = const False
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -559,6 +598,7 @@ attributeSpec = BlockSpec
                      blockData = toDyn attrs,
                      blockStartPos = [pos] } []
          return BlockStartMatch
+     , blockCanStart       = \indent _ -> indent <= 3
      , blockCanContain     = const False
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -594,6 +634,7 @@ paraSpec = BlockSpec
                Node (defBlockData paraSpec){
                        blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = anyBlockStart
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = True
@@ -683,6 +724,7 @@ atxHeadingSpec = BlockSpec
                             blockData = toDyn level,
                             blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '#']
      , blockCanContain     = const False
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -737,6 +779,7 @@ setextHeadingSpec = BlockSpec
                                    blockStartPos (rootLabel cur') ++ [pos] }
                                     []
                  return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '-', Symbol '=']
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = False
@@ -783,6 +826,7 @@ blockQuoteSpec = BlockSpec
                 Node (defBlockData blockQuoteSpec){
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '>']
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -849,6 +893,7 @@ listItemSpec parseListMarker = BlockSpec
                     -> addNodeToStack linode
                   _ -> addNodeToStack listnode >> addNodeToStack linode
              return BlockStartMatch
+     , blockCanStart       = \indent _ -> indent <= 3
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -920,6 +965,7 @@ listSpec :: (Monad m, IsBlock il bl) => BlockSpec m il bl
 listSpec = BlockSpec
      { blockType           = "List"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = \sp -> blockType sp == "ListItem"
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -985,6 +1031,7 @@ thematicBreakSpec = BlockSpec
                                    blockStartPos = [pos] } [])
                 return BlockStartMatch) <|>
               (BlockStartNoMatchBefore <$> getPosition)
+     , blockCanStart       = nonindentedStart [Symbol '-', Symbol '_', Symbol '*']
      , blockCanContain     = const False
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -1006,6 +1053,7 @@ indentedCodeSpec = BlockSpec
              addNodeToStack $ Node (defBlockData indentedCodeSpec){
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = \indent _ -> indent >= 4
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = False
@@ -1063,6 +1111,7 @@ fencedCodeSpec = BlockSpec
                                untokenize content, attrs),
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '`', Symbol '~']
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = False
@@ -1126,6 +1175,7 @@ rawHtmlSpec = BlockSpec
                       blockLines = [toks],
                       blockStartPos = [pos] } []
          return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '<']
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = False

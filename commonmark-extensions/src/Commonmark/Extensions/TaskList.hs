@@ -49,6 +49,7 @@ taskListBlockSpec :: (Monad m, IsBlock il bl,
 taskListBlockSpec = BlockSpec
      { blockType           = "TaskList"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = \sp -> blockType sp == "TaskListItem"
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -150,6 +151,7 @@ taskListItemBlockSpec = BlockSpec
                             , blockLines = [toks] }
                         []
              return BlockStartMatch
+     , blockCanStart       = \indent _ -> indent <= 3
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False

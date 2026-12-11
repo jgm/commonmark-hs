@@ -12,6 +12,7 @@ where
 import Commonmark.Types
 import Commonmark.Syntax
 import Commonmark.Blocks
+import Commonmark.Tokens (TokType(..))
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.Html
@@ -32,6 +33,7 @@ definitionListBlockSpec :: (Monad m, IsBlock il bl, HasDefinitionList il bl)
 definitionListBlockSpec = BlockSpec
      { blockType           = "DefinitionList"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = \sp -> blockType sp == "DefinitionListItem"
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -61,6 +63,7 @@ definitionListItemBlockSpec ::
 definitionListItemBlockSpec = BlockSpec
      { blockType           = "DefinitionListItem"
      , blockStart          = mzero
+     , blockCanStart       = noBlockStart
      , blockCanContain     = \sp -> blockType sp == "DefinitionListDefinition"
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -157,6 +160,7 @@ definitionListDefinitionBlockSpec = BlockSpec
                   _ -> addNodeToStack listnode >> addNodeToStack linode >>
                        addNodeToStack defnode
          return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol ':', Symbol '~']
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False

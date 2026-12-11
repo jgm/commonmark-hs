@@ -199,6 +199,7 @@ pipeTableBlockSpec = BlockSpec
                 _ ->
                    mzero -- parse fail: not a table
              return BlockStartMatch
+     , blockCanStart       = \_ ty -> ty `elem` [Symbol '|', Symbol ':', Symbol '-']
      , blockCanContain     = \_ -> False -- :: BlockSpec m il bl -> Bool
      , blockContainsLines  = False -- :: Bool
      , blockParagraph      = False -- :: Bool

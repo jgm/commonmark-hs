@@ -72,6 +72,7 @@ fencedDivBlockSpec = BlockSpec
                                (fencelength, indentspaces, attrs),
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol ':']
      , blockCanContain     = const True
      , blockContainsLines  = False
      , blockParagraph      = False
@@ -192,6 +193,7 @@ rawAttributeBlockSpec = BlockSpec
                                (c, fencelength, indentspaces, fmt),
                           blockStartPos = [pos] } []
              return BlockStartMatch
+     , blockCanStart       = nonindentedStart [Symbol '`', Symbol '~']
      , blockCanContain     = const False
      , blockContainsLines  = True
      , blockParagraph      = False

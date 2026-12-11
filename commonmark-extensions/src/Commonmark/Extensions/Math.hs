@@ -12,7 +12,6 @@ import Commonmark.Inlines
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.Html
-import Commonmark.Extensions.Internal (nextIsSymbol)
 import Text.Parsec
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -39,7 +38,7 @@ instance (HasMath i, Monoid i) => HasMath (WithSourceMap i) where
   displayMath t = (displayMath t) <$ addName "displayMath"
 
 parseMath :: (Monad m, HasMath a) => InlineParser m a
-parseMath = (nextIsSymbol '$' *>) $ try $ do
+parseMath = try $ do
   symbol '$'
   display <- (True <$ symbol '$') <|> (False <$ notFollowedBy whitespace)
   contents <- try $ untokenize <$> pDollarsMath display 0

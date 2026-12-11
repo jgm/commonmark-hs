@@ -11,7 +11,6 @@ import Commonmark.Inlines
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.Html
-import Commonmark.Extensions.Internal (nextIsSymbol)
 import Text.Emoji (emojiFromAlias)
 import Text.Parsec
 import Data.Text (Text)
@@ -36,7 +35,7 @@ instance (HasEmoji i, Monoid i) => HasEmoji (WithSourceMap i) where
   emoji kw t = emoji kw t <$ addName "emoji"
 
 parseEmoji :: (Monad m, HasEmoji a) => InlineParser m a
-parseEmoji = (nextIsSymbol ':' *>) $ try $ do
+parseEmoji = try $ do
   symbol ':'
   ts <- many1 $ satisfyWord (const True)
              <|> symbol '_'

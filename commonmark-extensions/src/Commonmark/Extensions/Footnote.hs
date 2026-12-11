@@ -19,7 +19,6 @@ import Commonmark.Inlines
 import Commonmark.SourceMap
 import Commonmark.TokParsers
 import Commonmark.ReferenceMap
-import Commonmark.Extensions.Internal (nextIsSymbol)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad (mzero, foldM)
 import Data.Graph (stronglyConnComp, flattenSCC)
@@ -146,7 +145,7 @@ pFootnoteLabel = try $ do
 pFootnoteRef :: forall m a b.  (Monad m, Typeable m, Typeable a,
                  Typeable b, IsInline a, IsBlock a b, HasFootnote a b)
              => InlineParser m a
-pFootnoteRef = (nextIsSymbol '[' *>) $ try $ do
+pFootnoteRef = try $ do
   lab <- pFootnoteLabel
   rm <- getReferenceMap
   case lookupReference lab rm :: Maybe FootnoteInProgress of

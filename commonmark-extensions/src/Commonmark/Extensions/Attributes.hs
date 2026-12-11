@@ -25,7 +25,6 @@ import Commonmark.SourceMap
 import Commonmark.Blocks
 import Commonmark.Entity (unEntity)
 import Commonmark.Html
-import Commonmark.Extensions.Internal (nextIsSymbol)
 import Data.Dynamic
 import Data.Tree
 import Control.Monad (guard, mzero, void)
@@ -152,7 +151,7 @@ instance (HasSpan i, Semigroup i, Monoid i)
   spanWith attrs x = (spanWith attrs <$> x) <* addName "span"
 
 pRawSpan :: (IsInline a, Monad m) => InlineParser m a
-pRawSpan = (nextIsSymbol '`' *>) $ try $ do
+pRawSpan = try $ do
   tok <- symbol '`'
   pBacktickSpan tok >>=
    \case

@@ -84,8 +84,6 @@ library
       Commonmark.Extensions.RebaseRelativePaths
       Commonmark.Extensions.Wikilinks
       Commonmark.Extensions.Alerts
-  other-modules:
-      Commonmark.Extensions.Internal
   ghc-options: -Wall -fno-warn-deriving-typeable -fno-warn-unused-do-bind -funbox-small-strict-fields -fexpose-all-unfoldings
   if impl(ghc >= 8.10)
     ghc-options:      -Wunused-packages

@@ -13,6 +13,7 @@ module Commonmark.Pandoc
 
 where
 
+import qualified Data.List as L
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import Text.Pandoc.Definition
@@ -37,7 +38,15 @@ import Data.Char (isSpace)
 import Data.Coerce (coerce)
 
 newtype Cm b a = Cm { unCm :: a }
-  deriving (Show, Semigroup, Monoid)
+  deriving (Show, Semigroup)
+
+instance Monoid a => Monoid (Cm b a) where
+  mempty = Cm mempty
+  -- The default mconcat is a right fold; since (<>) on pandoc's
+  -- Blocks and Inlines is strict in both arguments, that would need
+  -- stack proportional to the length of the list (e.g. the number of
+  -- blocks in a document).  A strict left fold avoids this.
+  mconcat = L.foldl' (<>) mempty
 
 instance Functor (Cm b) where
   fmap f (Cm x) = Cm (f x)

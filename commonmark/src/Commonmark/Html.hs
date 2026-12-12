@@ -26,6 +26,7 @@ import           Data.Text.Lazy.Builder (Builder, fromText, toLazyText,
                                          singleton)
 import           Data.Text.Encoding   (encodeUtf8)
 import qualified Data.ByteString.Char8 as B
+import qualified Data.List as L
 import qualified Data.Set as Set
 import           Unicode.Char         (ord, isAlphaNum, isAscii)
 import           Unicode.Char.General.Compat (isSpace)
@@ -60,6 +61,11 @@ instance Semigroup (Html a) where
 instance Monoid (Html a) where
   mempty = HtmlNull
   mappend = (<>)
+  -- (<>) is strict in both arguments (to drop HtmlNull), so the
+  -- default mconcat, a right fold, would need stack proportional
+  -- to the length of the list (e.g. the number of blocks in a
+  -- document).  A strict left fold runs in constant stack.
+  mconcat = L.foldl' (<>) HtmlNull
 
 instance HasAttributes (Html a) where
   addAttributes attrs x = foldr addAttribute x attrs

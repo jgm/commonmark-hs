@@ -1,5 +1,31 @@
 # Changelog for commonmark-extensions
 
+## 0.3
+
+  * Skip block starts that can't match (see commonmark changelog).
+
+  * Dispatch inline parsers on the first token (see commonmark changelog).
+
+  * Require emojis >= 0.1.6.1.
+
+  * Add benchmark of `gfmExtensions`.
+
+  * Autolink: check cheaply whether an autolink could start.
+    parseAutolink is tried at every word, and almost always fails,
+    after running withRaw and three parsers (with a lookup of the
+    preceding token type for each of the www and url parsers).  Check
+    first, by inspecting the input tokens directly, that an autolink
+    could start here: either a www, http, https, or ftp word, or email
+    name tokens followed by @.  Otherwise fail at once, without
+    consuming input, as before.
+
+  * Expose unfoldings so that users can specialize the parsers (lorenzo).
+
+  * Remove obsolete derive Typeable.
+
+  * Don't fail on a line with only spaces after block attributes
+    (Laksh Agarwal).
+
 ## 0.2.8
 
   * Footnotes: don't add footnote list twice.

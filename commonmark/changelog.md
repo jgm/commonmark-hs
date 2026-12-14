@@ -1,5 +1,96 @@
 # Changelog for commonmark
 
+## 0.4
+
+  * Skip block starts that can't match. For every line, each block
+    spec's `blockStart` was tried in turn, and nearly all of them
+    fail. Add a field `blockCanStart` to BlockSpec: given the
+    indentation and the type of the first non-space token on the rest
+    of the line, it returns False if the block can't start there.
+    `doBlockStarts` computes these once per attempt and skips specs
+    whose check fails, without running their parsers.
+
+    [API change]: New exports from Commonmark.Blocks:
+    `anyBlockStart` (for blocks that may start anywhere),
+    `noBlockStart` (for specs whose `blockStart` is mzero), and
+    `nonindentedStart` (for blocks starting, after at most three
+    spaces of indentation, with one of the given tokens). All
+    block specs in commonmark and commonmark-extensions now have
+    checks. BlockSpecs defined elsewhere need the new field; use
+    `anyBlockStart` to keep the old behavior.
+
+  * Dispatch inline parsers on the first token. Inline parsers are
+    tried at every token, and most fail at once, but failing still
+    costs time and allocation, which grows with the number of
+    extensions. Now each inline parser is paired with the types of
+    token it can start with (InlineParserSpec, built with `startsWith`
+    or `anyTokenStart`), and `mkInlineParser` builds, once per syntax
+    spec, a table from token type to the parsers that can start with
+    it, in their original order. At each token only those parsers are
+    tried.
+
+    [API change]: `syntaxInlineParsers` and the corresponding argument of
+    `mkInlineParser` now take `[InlineParserSpec m il]` rather than
+    `[InlineParser m il]`.  Existing inline parsers can be wrapped with
+    `anyTokenStart` to keep the old behavior.  New exports from
+    Commonmark.Inlines: `InlineParserSpec(..)`, `startsWith`,
+    `anyTokenStart`, `defaultInlineParserSpec`.
+
+  * Use a strict left fold for mconcat on Html.
+    `(<>)` on Html is strict in both arguments (in order to drop
+    HtmlNull). So the default `mconcat`, a right fold, needed stack
+    proportional to the number of elements.Define `mconcat` as a
+    strict left fold, which runs in constant stack.
+
+  * Don't break inline chunks at non-delimiter symbols.
+
+  * Use `posLT` rather than the derived Ord instance of SourcePos
+    (which compares source names first) when computing source ranges.
+
+  * Specialise the parsers in the CLI and the benchmark.
+    The parsers are polymorphic in the monad, so without specialisation
+    every token fetch goes through a dictionary call to the monad's
+    bind.  The library exposes its unfoldings so that users can
+    specialise; do so in our own executables with
+    -fspecialise-aggressively, so that the benchmark measures what
+    users such as pandoc see.
+
+  * Speed up the tokenizer. Scan the text directly with T.span instead
+    of using T.groupBy, with a fast path for ASCII characters that
+    avoids lookups in the Unicode property tables. Replace U+0000
+    during the scan instead of in a separate pass, and skip NFC
+    normalization (which copies the text) when the input is ASCII,
+    since ASCII text is already in NFC.
+
+  * Compare source positions by line and column first (lorenzo).
+    The derived Eq and Ord instances of SourcePos compare the source name
+    first. It is usually the same for all positions. Use comparison
+    functions that compare line and column first, and a PosKey newtype
+    for the map of preceding token types.
+
+  * Expose unfoldings so that users can specialize the parsers (lorenzo).
+    The parsers are polymorphic in the monad and the builder types, so
+    without specialization every parser step goes through dictionaries.
+    With the unfoldings exposed, a user such as pandoc can specialize them
+    to its own types.
+
+  * Remove obsolete derive Typeable.
+
+  * Make inline links linear in the number of links in a
+    paragraph (Sylvain Henry).
+
+  * End an HTML block on its first line when that line meets the
+    end condition (Laksh Agarwal).
+
+  * Don't fail on a line with only spaces after block attributes (Laksh
+    Agarwal).
+
+  * Accept whitespace before ) in an inline link without a title (Laksh
+    Agarwal).
+
+  * Tokenize CR LF LF as two line endings (Laksh Agarwal).
+
+
 ## 0.3.2
 
   * Replace duplicate block specs in place (#180). When several

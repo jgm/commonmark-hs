@@ -1,5 +1,15 @@
 # Changelog for commonmark-pandoc
 
+## 0.3.1
+
+  * Use a strict left fold for mconcat on Cm.
+
+  * Avoid `B.text` for plain words in `str` (optimization).
+
+  * Expose unfoldings so that users can specialize the parsers (lorenzo).
+
+  * Allow pandoc-types 1.24.
+
 ## 0.3.0.2
 
   * Fix class attribute so that it is split on spaces and multiple

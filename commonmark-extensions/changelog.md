@@ -26,6 +26,8 @@
   * Don't fail on a line with only spaces after block attributes
     (Laksh Agarwal).
 
+  * Require commonmark 0.4.x.
+
 ## 0.2.8
 
   * Footnotes: don't add footnote list twice.

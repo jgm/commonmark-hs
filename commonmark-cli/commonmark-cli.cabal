@@ -1,5 +1,5 @@
 name:           commonmark-cli
-version:        0.2.1.1
+version:        0.2.1.2
 synopsis:       Command-line commonmark converter and highlighter.
 description:    This package provides a command-line tool, `commonmark`,
                 for converting and syntax-highlighting commonmark documents.
@@ -33,8 +33,8 @@ executable commonmark
   -- otherwise every parser step goes through dictionaries.
   ghc-options: -threaded -rtsopts -fspecialise-aggressively
   build-depends: base >= 4.9 && <5
-               , commonmark >= 0.2.4.1 && < 0.4
-               , commonmark-extensions >= 0.2.5 && < 0.3
+               , commonmark >= 0.2.4.1 && < 0.5
+               , commonmark-extensions >= 0.2.5 && < 0.4
                , commonmark-pandoc >= 0.2.2 && < 0.4
                , pandoc-types
                , aeson

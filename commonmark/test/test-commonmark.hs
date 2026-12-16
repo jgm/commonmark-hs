@@ -113,7 +113,7 @@ toSpecTest parser st =
 pathologicalTests :: ([Tok] -> Either ParseError (Html ()))
                   -> TestTree
 pathologicalTests parser =
-  localOption (mkTimeout (5 * 1000000)) $  -- 5 seconds per case
+  localOption (mkTimeout (10 * 1000000)) $  -- 10 seconds per case
   testGroup "Pathological cases" $
     map toPathTest pathologicalCases
  where

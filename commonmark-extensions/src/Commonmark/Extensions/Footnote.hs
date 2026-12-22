@@ -154,19 +154,21 @@ pFootnoteRef = try $ do
       case lookupReference lab rm :: Maybe (FootnoteRendered b) of
         -- memoized contents (notes are pre-rendered in addFootnoteList,
         -- which runs before inline parsing of the main document):
-        Just (FootnoteRendered num _ contents) -> return $!
-          footnoteRef (T.pack (show num)) lab contents
+        -- (link with the label of the definition, which is the one in
+        -- the id of the note; lab can differ from it in case)
+        Just (FootnoteRendered num deflab contents) -> return $!
+          footnoteRef (T.pack (show num)) deflab contents
         Nothing ->
           case lookupReference lab rm :: Maybe (FootnoteDef b m) of
             -- not yet rendered (only happens while another note that
             -- references this one is itself being rendered):
-            Just (FootnoteDef num _ _ mkContents) -> do
+            Just (FootnoteDef num deflab _ mkContents) -> do
               res <- lift . lift $ mkContents
                        (insertReference lab FootnoteInProgress rm)
               case res of
                    Left err -> mkPT (\_ -> return (Empty (return (Error err))))
                    Right contents -> return $!
-                     footnoteRef (T.pack (show num)) lab contents
+                     footnoteRef (T.pack (show num)) deflab contents
             Nothing -> mzero
 
 addFootnoteList :: forall m il bl.

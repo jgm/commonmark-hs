@@ -8,6 +8,7 @@ module Commonmark.Extensions.AutoIdentifiers
   , autoIdentifiersAsciiSpec
   )
 where
+import Commonmark.BlockLine (toToks)
 import Commonmark.Types
 import Commonmark.Syntax
 import Commonmark.Blocks
@@ -49,7 +50,7 @@ addId ascii bd
     case lookup "id" (blockAttributes bd) of
       Nothing  -> do
         contents <- runInlineParser
-                    (removeIndent . mconcat . reverse . blockLines $ bd)
+                    (removeIndent . concatMap toToks . reverse . blockLines $ bd)
         let ident = makeIdentifier ascii
                      (Emoji.replaceEmojis emojiToAlias $ toPlainText contents)
         counterMap <- counters <$> getState

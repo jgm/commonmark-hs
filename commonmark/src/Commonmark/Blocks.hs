@@ -52,6 +52,8 @@ module Commonmark.Blocks
   )
 where
 
+import           Commonmark.BlockLine       (BlockLine, fromToks, splitLine,
+                                            toText, toToks)
 import           Commonmark.Tag
 import           Commonmark.TokParsers
 import           Commonmark.ReferenceMap
@@ -99,10 +101,7 @@ mkBlockParser specs finalParsers ilParser attrParsers ts =
                  , attributeParsers = attrParsers
                  , nextAttributes   = mempty
                  }
-          "source" (length ts `seq` ts)
-          -- we evaluate length ts to make sure the list spine is
-          -- evaluated; this helps performance.  note that
-          -- we can't use deepseq because there's no instance for SourcePos.
+          "source" ts
 
 processLines :: (Monad m, IsBlock il bl)
              => [BlockSpec m il bl]
@@ -172,12 +171,15 @@ processLine specs = do
   let curdata = rootLabel cur
   when (blockParagraph (bspec cur)) $ skipMany spaceTok
   pos <- getPosition
-  toks <- {-# SCC restOfLine #-} restOfLine
+  (!line, rest') <- splitLine <$> getInput
+  setInput rest'
+  -- let parsec consume the last token of the line
+  optional anyTok
   updateState $ \st -> st{
       nodeStack =
         cur{ rootLabel =
                if blockContainsLines (bspec cur)
-                  then curdata{ blockLines = toks : blockLines curdata }
+                  then curdata{ blockLines = line : blockLines curdata }
                   else
                     if maybeBlank st && restBlank
                        then curdata{ blockBlanks = sourceLine pos :
@@ -371,7 +373,7 @@ defaultFinalizer !child !parent = do
 
 data BlockData m il bl = BlockData
      { blockSpec       :: BlockSpec m il bl
-     , blockLines      :: [[Tok]]  -- in reverse order
+     , blockLines      :: [BlockLine]  -- in reverse order
      , blockStartPos   :: [SourcePos]  -- in reverse order
      , blockData       :: !Dynamic
      , blockBlanks     :: [Int]  -- non-content blank lines in block
@@ -564,14 +566,14 @@ extractReferenceLinks node = do
                          then Nothing
                          else Just node{ rootLabel =
                               (rootLabel node){
-                                blockLines = [toks'],
+                                blockLines = [fromToks toks'],
                                 blockStartPos = dropWhile isRefPos
                                    (blockStartPos (rootLabel node))
                                 }
                            }
           let refnode = node{ rootLabel =
                  (rootLabel node){
-                     blockLines = takeWhile (any (isRefPos . tokPos))
+                     blockLines = takeWhile (any (isRefPos . tokPos) . toToks)
                        (blockLines (rootLabel node))
                    , blockStartPos = takeWhile isRefPos
                        (blockStartPos (rootLabel node))
@@ -720,7 +722,7 @@ atxHeadingSpec = BlockSpec
                  removeClosingHash _ xs = xs
              let raw' = reverse . removeClosingHash 0 . reverse $ raw
              addNodeToStack $ Node (defBlockData atxHeadingSpec){
-                            blockLines = [raw'],
+                            blockLines = [fromToks raw'],
                             blockData = toDyn level,
                             blockStartPos = [pos] } []
              return BlockStartMatch
@@ -739,7 +741,7 @@ atxHeadingSpec = BlockSpec
          (newtoks, attr) <- parseFinalAttributes True toks
                         <|> (return (toks, mempty))
          defaultFinalizer (Node cdata{ blockAttributes = oldAttr <> attr
-                                     , blockLines = [newtoks] }
+                                     , blockLines = [fromToks newtoks] }
                                 children) parent
      }
 
@@ -794,7 +796,7 @@ setextHeadingSpec = BlockSpec
          (newtoks, attr) <- parseFinalAttributes True toks
                         <|> (return (toks, mempty))
          defaultFinalizer (Node cdata{ blockAttributes = oldAttr <> attr
-                                     , blockLines = [newtoks] }
+                                     , blockLines = [fromToks newtoks] }
                                 children) parent
      }
 
@@ -1064,10 +1066,10 @@ indentedCodeSpec = BlockSpec
              return (pos, node)
 
      , blockConstructor    = \node ->
-             return $! codeBlock mempty (untokenize (getBlockText node))
+             return $! codeBlock mempty (blockText node)
      , blockFinalize       = \(Node cdata children) parent -> do
          -- strip off blank lines at end:
-         let blanks = takeWhile isblankLine $ blockLines cdata
+         let blanks = takeWhile (isblankLine . toToks) $ blockLines cdata
          let numblanks = length blanks
          let cdata' = cdata{ blockLines =
                                 drop numblanks $ blockLines cdata
@@ -1172,7 +1174,7 @@ rawHtmlSpec = BlockSpec
               return $! if finished then 0 else ty
          addNodeToStack $ Node (defBlockData rawHtmlSpec){
                       blockData = toDyn rawHtmlType,
-                      blockLines = [toks],
+                      blockLines = [fromToks toks],
                       blockStartPos = [pos] } []
          return BlockStartMatch
      , blockCanStart       = nonindentedStart [Symbol '<']
@@ -1193,11 +1195,12 @@ rawHtmlSpec = BlockSpec
                     le <- option [] $ (:[]) <$> lookAhead lineEnd
                     return $! (pos', Node ndata{
                                     blockData = toDyn (0 :: Int)
-                                  , blockLines = (toks ++ le) : blockLines ndata
+                                  , blockLines = fromToks (toks ++ le) :
+                                                   blockLines ndata
                                   } children)) <|> (return (pos, node))
      , blockConstructor    = \node ->
              return $! rawBlock (Format "html")
-                           (untokenize (getBlockText node))
+                           (blockText node)
      , blockFinalize       = defaultFinalizer
      }
 
@@ -1273,7 +1276,10 @@ endCond n = fail $ "Unknown HTML block type " ++ show n
 
 getBlockText :: BlockNode m il bl -> [Tok]
 getBlockText =
-  concat . reverse . blockLines . rootLabel
+  concatMap toToks . reverse . blockLines . rootLabel
+
+blockText :: BlockNode m il bl -> Text
+blockText = T.concat . map toText . reverse . blockLines . rootLabel
 
 removeIndent :: [Tok] -> [Tok]
 removeIndent = dropWhile (hasType Spaces)

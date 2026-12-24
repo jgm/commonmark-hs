@@ -9,6 +9,7 @@ module Commonmark.Extensions.ImplicitHeadingReferences
   ( implicitHeadingReferencesSpec
   )
 where
+import Commonmark.BlockLine (toToks)
 import Commonmark.Types
 import Commonmark.Tokens
 import Commonmark.Syntax
@@ -40,7 +41,7 @@ addHeadingRef :: (Monad m, IsBlock il bl, IsInline il)
 addHeadingRef bd
   | blockType (blockSpec bd) `elem` ["ATXHeading", "SetextHeading"] = do
       -- update ref map
-      let lab = untokenize . removeIndent . mconcat . reverse . blockLines $ bd
+      let lab = untokenize . removeIndent . concatMap toToks . reverse . blockLines $ bd
       let ident = fromMaybe "" $ lookup "id" $ blockAttributes bd
       unless (T.null lab) $
         updateState $ \s -> s{

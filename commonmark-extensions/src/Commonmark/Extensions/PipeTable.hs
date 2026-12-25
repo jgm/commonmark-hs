@@ -14,6 +14,7 @@ where
 
 import Control.Monad (guard, void, mzero)
 import Control.Monad.Trans.Class (lift)
+import Commonmark.BlockLine (toToks)
 import Commonmark.Syntax
 import Commonmark.Types
 import Commonmark.Tokens
@@ -172,7 +173,7 @@ pipeTableBlockSpec = BlockSpec
 
              let headerLine =
                    case blockLines $ rootLabel cur of
-                      [onlyLine] -> onlyLine
+                      [onlyLine] -> toToks onlyLine
                       _ -> []
 
              cellsR <- lift $ runParserT pCells st "" headerLine

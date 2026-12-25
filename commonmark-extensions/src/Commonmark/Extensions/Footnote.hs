@@ -10,6 +10,7 @@ module Commonmark.Extensions.Footnote
   , HasFootnote(..)
   )
 where
+import Commonmark.BlockLine (toToks)
 import Commonmark.Tokens
 import Commonmark.Types
 import Commonmark.Html
@@ -108,7 +109,7 @@ footnoteBlockSpec = BlockSpec
                  (blockConstructor (blockSpec root) (Node root children))
                  st{ referenceMap = refmap }
                  "source" []
-         let bodytoks = concatMap (concat . reverse . blockLines)
+         let bodytoks = concatMap (concatMap toToks . reverse . blockLines)
                           (flatten (Node root children))
          updateState $ \s -> s{
              referenceMap = insertReference lab'

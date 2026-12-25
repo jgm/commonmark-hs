@@ -10,6 +10,7 @@ module Commonmark.Extensions.TaskList
   , HasTaskList (..)
   )
 where
+import Commonmark.BlockLine (fromToks)
 import Commonmark.Tokens
 import Commonmark.Types
 import Commonmark.Syntax
@@ -148,7 +149,7 @@ taskListItemBlockSpec = BlockSpec
                     addNodeToStack $
                         Node (defBlockData paraSpec){
                               blockStartPos = [pos']
-                            , blockLines = [toks] }
+                            , blockLines = [fromToks toks] }
                         []
              return BlockStartMatch
      , blockCanStart       = \indent _ -> indent <= 3

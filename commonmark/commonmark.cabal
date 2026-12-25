@@ -73,6 +73,7 @@ library
       Commonmark.Tokens
       Commonmark.Inlines
       Commonmark.Blocks
+      Commonmark.BlockLine
       Commonmark.TokParsers
       Commonmark.SourceMap
       Commonmark.Tag

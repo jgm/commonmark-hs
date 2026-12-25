@@ -8,6 +8,7 @@ module Commonmark.Tokens
   , TokType(..)
   , SourcePos
   , tokenize
+  , tokenizeFrom
   , untokenize
   , comparePos
   , posLT
@@ -44,7 +45,11 @@ data TokType =
 -- (section 2.3, Insecure characters).
 tokenize :: String -> Text -> [Tok]
 tokenize name =
-  {-# SCC tokenize #-} go (initialPos name) . normalizeNFC
+  {-# SCC tokenize #-} tokenizeFrom (initialPos name) . normalizeNFC
+
+-- | Tokenize normalized text that starts at the given position.
+tokenizeFrom :: SourcePos -> Text -> [Tok]
+tokenizeFrom = go
   where
     -- We group \r\n, consecutive spaces, and consecutive alphanums;
     -- everything else gets in a token by itself.  We scan the text

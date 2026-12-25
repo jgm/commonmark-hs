@@ -48,6 +48,12 @@ toText (Slice pre _ t) = untokenize pre <> t
 
 -- | Split off the first line.  The remaining tokens start with the
 -- last token of this line, if there is one.
+--
+-- The line is a 'Slice' if its tokens are adjacent in the input, as
+-- 'tokenize' leaves them.  Otherwise it is 'Toks': for example, if the
+-- line had a U+0000, which 'tokenize' replaces, or if the caller
+-- changed the tokens.  Leading spaces are kept as tokens, since the
+-- block parser may have split a tab.
 splitLine :: [Tok] -> (BlockLine, [Tok])
 splitLine toks =
   case span ((== Spaces) . tokType) toks of

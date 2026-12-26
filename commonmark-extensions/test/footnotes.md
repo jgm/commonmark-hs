@@ -218,3 +218,24 @@ baz</p>
 </div>
 </section>
 ````````````````````````````````
+
+Footnote labels are matched case-insensitively.  The link uses the label
+of the definition, so that it matches the `id` of the note.
+
+```````````````````````````````` example
+See this[^Note].
+
+[^note]: The note.
+.
+<p>See this<sup class="footnote-ref"><a href="#fn-note" id="fnref-note">1</a></sup>.</p>
+<section class="footnotes">
+<div class="footnote" id="fn-note">
+<div class="footnote-number">
+<a href="#fnref-note">1</a>
+</div>
+<div class="footnote-contents">
+<p>The note.</p>
+</div>
+</div>
+</section>
+````````````````````````````````

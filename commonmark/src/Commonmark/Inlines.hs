@@ -18,6 +18,7 @@ module Commonmark.Inlines
   , startsWith
   , getReferenceMap
   , getPrecedingTokType
+  , noLineEndAfter
   , FormattingSpec(..)
   , defaultFormattingSpecs
   , BracketedSpec(..)
@@ -206,6 +207,7 @@ parseChunks bspecs specs ilParsers attrParser rm ts =
            []  -> return ()
          many (pChunk specmap attrParser ilParsers isDelimChar) <* eof)
      IPState{ backtickSpans = getBacktickSpans ts,
+              lastLineEnd = getLastLineEnd ts,
               ipReferenceMap = rm,
               precedingTokTypes = precedingTokTypeMap,
               attributeParser = attrParser }
@@ -250,6 +252,9 @@ data IPState m = IPState
      { backtickSpans        :: IntMap.IntMap [SourcePos]
                                -- record of lengths of
                                -- backtick spans so we don't scan in vain
+     , lastLineEnd          :: Maybe SourcePos
+                               -- position of the last line ending in
+                               -- the input, if there is one
      , ipReferenceMap       :: !ReferenceMap
      , precedingTokTypes    :: M.Map PosKey TokType
      , attributeParser      :: InlineParser m Attributes
@@ -411,6 +416,14 @@ getBacktickSpans = go 0 (initialPos "")
                                      n (go 0 pos ts)
          | otherwise -> go 0 pos ts
 
+-- Position of the last line ending in the tokens, if any.
+getLastLineEnd :: [Tok] -> Maybe SourcePos
+getLastLineEnd = foldl' go Nothing
+  where
+    go acc t = case tokType t of
+                 LineEnd -> Just (tokPos t)
+                 _       -> acc
+
 pChunk :: (IsInline a, Monad m)
        => FormattingSpecMap a
        -> InlineParser m Attributes
@@ -553,6 +566,15 @@ getPrecedingTokType :: Monad m => InlineParser m (Maybe TokType)
 getPrecedingTokType = do
   pos <- getPosition
   M.lookup (PosKey pos) . precedingTokTypes <$> getState
+
+-- | True if no line ending follows the given position in the input
+-- being parsed, so that the rest of the line extends to the end of the
+-- input.  A parser that reads to the end of the line can use this to
+-- fail at once when that would consume the rest of the input anyway,
+-- instead of reading through it again at every attempt.
+noLineEndAfter :: Monad m => SourcePos -> InlineParser m Bool
+noLineEndAfter pos =
+  maybe True (`posLT` pos) . lastLineEnd <$> getState
 
 pBacktickSpan :: Monad m
               => Tok -> InlineParser m (Either [Tok] [Tok])

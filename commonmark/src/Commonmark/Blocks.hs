@@ -685,6 +685,7 @@ linkReferenceDef attrParser = try $ do
              skipWhile (hasType Spaces)
              lookAhead (void lineEnd <|> eof)
              return (tit, as)
+  skipWhile (hasType Spaces)
   endpos <- getPosition
   void lineEnd <|> eof
   return ((SourceRange [(startpos, endpos)], lab),

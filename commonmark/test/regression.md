@@ -570,3 +570,20 @@ baz
 <p>baz</p>
 ````````````````````````````````
 
+Spaces or tabs after the destination of a link reference definition,
+when the next line starts with something that can't be its title
+
+```````````````````````````````` example
+[foo]: /url 
+"title" ok
+
+[bar]: </my url>→
+(not a title) ok
+
+[foo] [bar]
+.
+<p>&quot;title&quot; ok</p>
+<p>(not a title) ok</p>
+<p><a href="/url">foo</a> <a href="/my%20url">bar</a></p>
+````````````````````````````````
+

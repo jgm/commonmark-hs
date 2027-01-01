@@ -74,6 +74,11 @@ pDollarsMath display n = do
               tk' <- anyTok
               (tk :) . (tk' :) <$> pDollarsMath display n
        Symbol '%' -> do
+              -- A comment with no line ending after it takes the rest of the
+              -- input, so the math can't be closed. Fail at once, instead of
+              -- reading to the end at every `$` (quadratic time for `$%$%...`).
+              noEnd <- noLineEndAfter (tokPos tk)
+              guard (not noEnd)
               -- Preserve comments, including the newline, without interpreting
               -- their braces, dollars, or backslashes.
               comment <- restOfLine

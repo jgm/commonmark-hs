@@ -56,7 +56,8 @@ main = do
              , ("test/wikilinks_title_after_pipe.md", wikilinksSpec TitleAfterPipe)
              , ("test/alerts.md", alertSpec)
              ]
-  defaultMain $ testGroup "Tests" (tests ++ [rebaseRelativePathTests])
+  defaultMain $ testGroup "Tests"
+    (tests ++ [rebaseRelativePathTests, pathologicalTests])
 
 getSpecTestTree :: FilePath
                 -> SyntaxSpec Identity (Html ()) (Html ())
@@ -148,6 +149,29 @@ normalLine = do
   t <- satisfyLine (/= "```````````````````````````````` example")
   when ("#" `T.isPrefixOf` t) $ updateState $ \(_secname, exampnum) ->
            (T.strip $ T.dropWhile (=='#') t, exampnum)
+
+-- Each case must finish within the timeout; a timeout indicates
+-- nonlinear (typically quadratic) behavior.
+pathologicalTests :: TestTree
+pathologicalTests =
+  localOption (mkTimeout (10 * 1000000)) $  -- 10 seconds per case
+  testGroup "Pathological cases"
+    [ mathTest "math: $% repeated, no line ending (#196)"
+        (T.replicate 50000 "$%")
+    , mathTest "math: $% repeated on the last line (#196)"
+        ("a\n" <> T.replicate 50000 "$%")
+    , mathTest "math: $% repeated before the final newline (#196)"
+        (T.replicate 50000 "$%" <> "\n")
+    ]
+  where
+    parser = runIdentity . parseCommonmarkWith
+               (mathSpec <> defaultSyntaxSpec)
+    -- none of the $ here can start math, so the text comes out unchanged
+    mathTest name md =
+      testCase name $
+        (TL.toStrict . renderHtml . fromRight mempty)
+          (parser (tokenize "" md) :: Either ParseError (Html ()))
+        @?= "<p>" <> T.stripEnd md <> "</p>\n"
 
 rebaseRelativePathTests :: TestTree
 rebaseRelativePathTests = do
